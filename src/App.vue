@@ -34,7 +34,7 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 	const url = new URL(path, apiHost)
 
 	options.headers = new Headers({
-		'authorization': `Bearer ${import.meta.env.VITE_API_TOKEN}`,
+		authorization: `Bearer ${import.meta.env.VITE_API_TOKEN}`,
 		'x-platform': 'chrome_extension',
 		'x-version': '1.11.0',
 		...(options.headers || {}),
@@ -57,7 +57,9 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 	const response: ResponseWithData = await fetch(url, options)
 
 	// prepare Response data
-	response.data = response.headers.get('content-type')?.startsWith('application/json') ? await response.json() : await response.text()
+	response.data = response.headers.get('content-type')?.startsWith('application/json')
+		? await response.json()
+		: await response.text()
 
 	if (!response.ok) {
 		throw new HttpError(response)
@@ -101,7 +103,7 @@ export default {
 
 			// ask ai
 			messages: [],
-			prompts: new Set(['Short summary', 'Bullet points', 'Explain it like I\'m 5',]),
+			prompts: new Set(['Short summary', 'Bullet points', "Explain it like I'm 5"]),
 			askStatus: 'idle',
 			newMessage: '',
 
@@ -113,11 +115,11 @@ export default {
 	computed: {
 		aiMessagesUsed() {
 			if (this.pocket) {
-				return Math.round(this.pocket.ai_messages / this.pocket.ai_messages_limit * 100)
+				return Math.round((this.pocket.ai_messages / this.pocket.ai_messages_limit) * 100)
 			} else {
 				return 0
 			}
-		}
+		},
 	},
 	created() {
 		this.checkTab()
@@ -127,12 +129,12 @@ export default {
 	},
 	methods: {
 		async checkTab() {
-			const [ tabs, id ] = await Promise.all([
+			const [tabs, id] = await Promise.all([
 				chrome.tabs.query({ active: true, lastFocusedWindow: true }),
-				chrome.runtime.sendMessage('get-pocket-id')
+				chrome.runtime.sendMessage('get-pocket-id'),
 			])
 
-			const [ tab ] = tabs
+			const [tab] = tabs
 			this.distinct_id = id
 
 			console.log('[hono]', 'tab', tab)
@@ -156,12 +158,18 @@ export default {
 					contentType: document.contentType,
 					document: new XMLSerializer().serializeToString(document),
 					page: {
-						url: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || window.location.href,
+						url:
+							document.querySelector('link[rel="canonical"]')?.getAttribute('href') ||
+							window.location.href,
 						type: document.querySelector('meta[property="og:type"]')?.getAttribute('content'),
-						title: document.querySelector('meta[property="og:title"]')?.getAttribute('content') || document.title,
+						title:
+							document.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+							document.title,
 						site_name: document.querySelector('meta[property="og:site_name"]')?.getAttribute('content'),
 						locale: document.querySelector('meta[property="og:locale"]')?.getAttribute('content'),
-						excerpt: document.querySelector('meta[property="og:description"]')?.getAttribute('content') || document.querySelector('meta[name="description"]')?.getAttribute('content'),
+						excerpt:
+							document.querySelector('meta[property="og:description"]')?.getAttribute('content') ||
+							document.querySelector('meta[name="description"]')?.getAttribute('content'),
 						image: document.querySelector('meta[property="og:image"]')?.getAttribute('content'),
 					},
 				}
@@ -170,7 +178,11 @@ export default {
 			const setContent = (replies: any[]) => {
 				const data = replies[0].result
 
-				if (data.contentType === 'application/pdf' || data.contentType.startsWith('image/') || data.contentType.startsWith('video/')) {
+				if (
+					data.contentType === 'application/pdf' ||
+					data.contentType.startsWith('image/') ||
+					data.contentType.startsWith('video/')
+				) {
 					this.saveUrl()
 				} else if (data.contentType === 'text/html') {
 					// set found page data
@@ -180,8 +192,8 @@ export default {
 
 					if (!isYoutubeVideo) {
 						// extract content with Readability
-						const doc = new DOMParser().parseFromString(data.document, "text/html");
-						const article = new Readability(doc).parse();
+						const doc = new DOMParser().parseFromString(data.document, 'text/html')
+						const article = new Readability(doc).parse()
 
 						if (article?.content) {
 							this.page.content = String(article.content).trim()
@@ -220,10 +232,13 @@ export default {
 				this.loadPocket()
 				this.loadMessagesPrompts()
 
-				chrome.scripting.executeScript({
-					target: { tabId: tab.id },
-					func: extractPageContent,
-				}, setContent);
+				chrome.scripting.executeScript(
+					{
+						target: { tabId: tab.id },
+						func: extractPageContent,
+					},
+					setContent,
+				)
 			}
 		},
 
@@ -231,7 +246,8 @@ export default {
 			apiFetch(`pockets/${this.distinct_id}`)
 				.then(({ data: pocket }) => {
 					this.pocket = pocket
-				}).catch(error => {
+				})
+				.catch((error) => {
 					console.warn('load pocket error', error)
 				})
 		},
@@ -251,46 +267,50 @@ export default {
 
 			apiFetch(`pockets/${this.distinct_id}/save-webpage`, {
 				body: this.page,
-			}).then(({ data: item }) => {
-				console.log('[hono]', '/save-webpage OK', item)
-
-				this.page.id = item.id
-				this.page.content_status = item.content_status
-				this.status = 'saved'
-
-				if (item.content_status === 'ready') {
-					this.loadSimilar()
-					this.loadMessages()
-				}
-			}).catch(error => {
-				console.log('[hono]', '/save-webpage ERROR', error)
-
-				this.status = 'error'
-				this.error = error.message
 			})
+				.then(({ data: item }) => {
+					console.log('[hono]', '/save-webpage OK', item)
+
+					this.page.id = item.id
+					this.page.content_status = item.content_status
+					this.status = 'saved'
+
+					if (item.content_status === 'ready') {
+						this.loadSimilar()
+						this.loadMessages()
+					}
+				})
+				.catch((error) => {
+					console.log('[hono]', '/save-webpage ERROR', error)
+
+					this.status = 'error'
+					this.error = error.message
+				})
 		},
 		saveUrl() {
 			this.status = 'saving'
 
 			apiFetch(`pockets/${this.distinct_id}/save-url`, {
 				body: this.page,
-			}).then(({ data: item }) => {
-				console.log('[hono]', '/save-url OK', item)
-
-				this.page.id = item.id
-				this.page.type = item.type
-				this.page.content_status = item.content_status
-				this.status = 'saved'
-
-				if (item.content_status === 'ready') {
-					this.loadSimilar()
-				}
-			}).catch(error => {
-				console.log('[hono]', '/save-url ERROR', error)
-
-				this.status = 'error'
-				this.error = error.message
 			})
+				.then(({ data: item }) => {
+					console.log('[hono]', '/save-url OK', item)
+
+					this.page.id = item.id
+					this.page.type = item.type
+					this.page.content_status = item.content_status
+					this.status = 'saved'
+
+					if (item.content_status === 'ready') {
+						this.loadSimilar()
+					}
+				})
+				.catch((error) => {
+					console.log('[hono]', '/save-url ERROR', error)
+
+					this.status = 'error'
+					this.error = error.message
+				})
 		},
 		pocketItemSave() {
 			console.log('[hono]', this.page.id, 'save in pocket')
@@ -299,11 +319,13 @@ export default {
 			apiFetch(`pockets/${this.distinct_id}/items/${this.page.id}`, {
 				method: 'put',
 				body: JSON.stringify({
-					status: 'saved'
+					status: 'saved',
 				}),
-			}).then(() => {
-				this.status = 'saved'
-			}).catch(console.warn)
+			})
+				.then(() => {
+					this.status = 'saved'
+				})
+				.catch(console.warn)
 		},
 		pocketItemRemove() {
 			console.log(this.page.id, 'remove from pocket')
@@ -312,11 +334,13 @@ export default {
 			apiFetch(`pockets/${this.distinct_id}/items/${this.page.id}`, {
 				method: 'put',
 				body: JSON.stringify({
-					status: 'deleted'
+					status: 'deleted',
 				}),
-			}).then(() => {
-				this.status = 'deleted'
-			}).catch(console.warn)
+			})
+				.then(() => {
+					this.status = 'deleted'
+				})
+				.catch(console.warn)
 		},
 
 		loadSimilar() {
@@ -327,7 +351,8 @@ export default {
 				.then(({ data: similar }) => {
 					this.similar = similar
 					this.similar_status = 'loaded'
-				}).catch(error => {
+				})
+				.catch((error) => {
 					console.warn('similar error', error)
 					this.similar_status = 'error'
 				})
@@ -338,8 +363,9 @@ export default {
 
 			apiFetch(`pockets/${this.distinct_id}/prompts`)
 				.then(({ data: prompts }) => {
-					prompts.forEach(prompt => this.prompts.add(prompt))
-				}).catch(error => {
+					prompts.forEach((prompt) => this.prompts.add(prompt))
+				})
+				.catch((error) => {
 					console.warn(this.distinct_id, 'load prompts ERROR', error)
 				})
 		},
@@ -352,7 +378,8 @@ export default {
 					setTimeout(() => {
 						this.$refs.messages.scrollTop = this.$refs.messages.scrollHeight
 					}, 50)
-				}).catch(error => {
+				})
+				.catch((error) => {
 					console.warn(this.page.id, 'load messages ERROR', error)
 				})
 		},
@@ -382,7 +409,9 @@ export default {
 				$messages.scrollTop = $messages.scrollHeight
 			}, 50)
 
-			const evtSource = new EventSource(`${apiHost}/pockets/${this.distinct_id}/items/${this.page.id}/messages-stream?message=${encodeURIComponent(msg || this.newMessage)}`);
+			const evtSource = new EventSource(
+				`${apiHost}/pockets/${this.distinct_id}/items/${this.page.id}/messages-stream?message=${encodeURIComponent(msg || this.newMessage)}`,
+			)
 
 			evtSource.onmessage = (event) => {
 				if (this.askStatus === 'loading') {
@@ -403,7 +432,7 @@ export default {
 			}
 
 			// close connection after meta message
-			evtSource.addEventListener("meta", (event) => {
+			evtSource.addEventListener('meta', (event) => {
 				console.log('[hono]', 'msg meta', event.data)
 				evtSource.close()
 
@@ -422,7 +451,7 @@ export default {
 			const parsed = new URL(url)
 
 			return parsed.hostname.startsWith('www.') ? parsed.hostname.slice(4) : parsed.hostname
-		}
+		},
 	},
 }
 </script>
@@ -434,27 +463,56 @@ export default {
 
 			<div class="flex-none text-stone-500">
 				<Loader v-if="status === 'saving'" :text="'saving'"></Loader>
-				<p v-else-if="status === 'saved'"><u class="text-stone-600 cursor-pointer" @click="pocketItemRemove">Remove</u></p>
+				<p v-else-if="status === 'saved'">
+					<u class="text-stone-600 cursor-pointer" @click="pocketItemRemove">Remove</u>
+				</p>
 				<Loader v-else-if="status === 'deleting'" :text="'removing'"></Loader>
-				<p v-else-if="status === 'deleted'"><u class="text-stone-600 cursor-pointer" @click="pocketItemSave">Undo</u></p>
+				<p v-else-if="status === 'deleted'">
+					<u class="text-stone-600 cursor-pointer" @click="pocketItemSave">Undo</u>
+				</p>
 				<code v-else>status={{ status }}</code>
 			</div>
 
-			<a :href="`https://myhono.com/set-pocket/${distinct_id}`" target="_blank" class="flex-none py-1 px-3 inline-block rounded-md bg-amber-600 hover:bg-amber-500 text-white transition-all">
+			<a
+				:href="`https://myhono.com/set-pocket/${distinct_id}`"
+				target="_blank"
+				class="flex-none py-1 px-3 inline-block rounded-md bg-amber-600 hover:bg-amber-500 text-white transition-all"
+			>
 				View library
 			</a>
 		</div>
 
 		<div class="flex text-center border-b border-stone-200">
-			<button class="flex-1 py-3 border-b-2 mb-[-1px]" :class="view === 'ask' ? 'font-bold border-orange-200 text-amber-600' : 'border-transparent text-neutral-700 font-medium hover:font-semibold'" @click="setView('ask')">
+			<button
+				class="flex-1 py-3 border-b-2 mb-[-1px]"
+				:class="
+					view === 'ask'
+						? 'font-bold border-orange-200 text-amber-600'
+						: 'border-transparent text-neutral-700 font-medium hover:font-semibold'
+				"
+				@click="setView('ask')"
+			>
 				Ask
 			</button>
-			<button class="flex-1 py-3 border-b-2 mb-[-1px]" :class="view === 'similar' ? 'font-bold border-orange-200 text-amber-600' : 'border-transparent text-neutral-700 font-medium hover:font-semibold'" @click="setView('similar')">
-				Similar <span v-if="Array.isArray(similar) && similar.length" class="p-1 ml-1 rounded bg-orange-100 text-amber-600">{{ similar.length }}</span>
+			<button
+				class="flex-1 py-3 border-b-2 mb-[-1px]"
+				:class="
+					view === 'similar'
+						? 'font-bold border-orange-200 text-amber-600'
+						: 'border-transparent text-neutral-700 font-medium hover:font-semibold'
+				"
+				@click="setView('similar')"
+			>
+				Similar
+				<span
+					v-if="Array.isArray(similar) && similar.length"
+					class="p-1 ml-1 rounded bg-orange-100 text-amber-600"
+					>{{ similar.length }}</span
+				>
 			</button>
 		</div>
 
-		<!-- 
+		<!--
 		<div class="flex text-center">
 			<div class="flex-1 py-3 cursor-pointer" :class="view === 'ask' ? 'font-bold bg-pocket' : 'hover:bg-stone-100 font-medium'" @click="setView('ask')">
 				Ask
@@ -465,15 +523,24 @@ export default {
 		</div>
  		-->
 
-		<div v-show="view === 'ask'" class="overflow-y-auto h-96" :class="aiMessagesUsed > 80 ? 'pb-20' : 'pb-14'" ref="messages">
-			<div v-for="message in messages" class="mx-3 message" :class="{'mt-2': message.role === 'user'}">
+		<div
+			v-show="view === 'ask'"
+			class="overflow-y-auto h-96"
+			:class="aiMessagesUsed > 80 ? 'pb-20' : 'pb-14'"
+			ref="messages"
+		>
+			<div v-for="message in messages" class="mx-3 message" :class="{ 'mt-2': message.role === 'user' }">
 				<p v-if="message.role === 'user'" class="text-stone-800 text-lg mb-1">{{ message.content }}</p>
 				<div v-else class="text-slate-800 mb-3">
 					<div v-html="converter.makeHtml(message.content)" class="chat-response"></div>
 					<p v-if="message.content.length > 100 && !message.streaming" class="text-neutral-500 mt-1">
 						<small class="text-slate-600 hover:text-slate-800">Read Aloud</small>
 						&middot;
-						<small class="text-slate-600 hover:text-slate-800 cursor-pointer" @click="$event => copyText($event, message.content)">Copy</small>
+						<small
+							class="text-slate-600 hover:text-slate-800 cursor-pointer"
+							@click="($event) => copyText($event, message.content)"
+							>Copy</small
+						>
 					</p>
 				</div>
 			</div>
@@ -486,7 +553,11 @@ export default {
 					<p class="text-slate-700 mb-2">Try these prompts:</p>
 
 					<div class="flex items-center gap-3">
-						<button v-for="prompt in prompts" @click="askAi(prompt)" class="rounded-full p-2 px-3 bg-amber-50 border border-dashed border-amber-200 text-amber-900 text-[14px] hover:border-solid hover:bg-amber-100">
+						<button
+							v-for="prompt in prompts"
+							@click="askAi(prompt)"
+							class="rounded-full p-2 px-3 bg-amber-50 border border-dashed border-amber-200 text-amber-900 text-[14px] hover:border-solid hover:bg-amber-100"
+						>
 							{{ prompt }}
 						</button>
 					</div>
@@ -496,11 +567,24 @@ export default {
 			</div>
 
 			<form @submit.prevent="askAi()" class="absolute left-3 right-3 bottom-2">
-				<div class="flex items-center g-2 border border-stone-200 bg-white focus-within:border-stone-300 focus-within:shadow-md rounded-lg">
-					<input class="grow p-2 pl-3 text-lg bg-transparent border-0 focus-visible:outline-0" ref="q" v-model="newMessage" required minlength="2" :placeholder="messages.length ? 'Ask follow-up' : `Ask anything about this ${this.page.type || 'website'}`">
+				<div
+					class="flex items-center g-2 border border-stone-200 bg-white focus-within:border-stone-300 focus-within:shadow-md rounded-lg"
+				>
+					<input
+						class="grow p-2 pl-3 text-lg bg-transparent border-0 focus-visible:outline-0"
+						ref="q"
+						v-model="newMessage"
+						required
+						minlength="2"
+						:placeholder="
+							messages.length ? 'Ask follow-up' : `Ask anything about this ${this.page.type || 'website'}`
+						"
+					/>
 
 					<div v-if="!messages.length" class="pr-2">
-						<button class="bg-amber-600 text-white rounded-lg border-0 p-2" :disabled="!page.id">Start chat</button>
+						<button class="bg-amber-600 text-white rounded-lg border-0 p-2" :disabled="!page.id">
+							Start chat
+						</button>
 					</div>
 					<div v-else-if="newMessage.length > 1" class="pr-2">
 						<button class="bg-amber-600 text-white rounded-lg border-0 py-2 px-3">⬆</button>
@@ -508,7 +592,12 @@ export default {
 				</div>
 
 				<div v-if="aiMessagesUsed > 80" class="bg-red-50 rounded mt-2">
-					<div class="bg-red-100 rounded-l text-red-800 px-1" :style="{width: `${aiMessagesUsed}%`}">You've used {{ aiMessagesUsed }}% of your AI messages. <a href="https://myhono.com/plans" target="_blank" class="underline">Subscribe now to get more</a></div>
+					<div class="bg-red-100 rounded-l text-red-800 px-1" :style="{ width: `${aiMessagesUsed}%` }">
+						You've used {{ aiMessagesUsed }}% of your AI messages.
+						<a href="https://myhono.com/plans" target="_blank" class="underline"
+							>Subscribe now to get more</a
+						>
+					</div>
 				</div>
 			</form>
 		</div>
@@ -524,10 +613,23 @@ export default {
 				Save more articles, videos or images, so we can start showing you similar ones.
 			</div>
 			<div v-else-if="similar.length" class="p-3 divide-y divide-stone-100">
-				<div v-for="item in similar" class="flex items-center gap-x-3 md:px-0 border-stone-200 bg-transparent py-2">
+				<div
+					v-for="item in similar"
+					class="flex items-center gap-x-3 md:px-0 border-stone-200 bg-transparent py-2"
+				>
 					<a :href="item.url" target="_blank" class="block min-w-24">
-						<img v-if="item.source === 'url' && item.image" :src="item.image" :alt="item.title" class="w-24 h-24 rounded-lg object-cover" />
-						<img v-else-if="item.source === 'url-file' && item.type.startsWith('image/')" :src="`https://pocket-api.unallow.com/items/${item.id}/file`" :alt="item.title" class="w-24 h-24 rounded-lg object-cover" />
+						<img
+							v-if="item.source === 'url' && item.image"
+							:src="item.image"
+							:alt="item.title"
+							class="w-24 h-24 rounded-lg object-cover"
+						/>
+						<img
+							v-else-if="item.source === 'url-file' && item.type.startsWith('image/')"
+							:src="`https://pocket-api.unallow.com/items/${item.id}/file`"
+							:alt="item.title"
+							class="w-24 h-24 rounded-lg object-cover"
+						/>
 						<div v-else class="w-24 h-20 rounded-lg bg-slate-100 border border-slate-200"></div>
 					</a>
 
@@ -537,7 +639,18 @@ export default {
 							<p class="text-stone-600 break-word text-balance line-clamp-2">{{ item.excerpt }}</p>
 						</a>
 						<p class="text-stone-500">
-							Similarity: <span v-if="item.score >= 0.7" class="rounded px-1 bg-green-100 text-green-800" :title="item.score">High</span><span v-else-if="item.score >= 0.4" :title="item.score" class="rounded px-1 bg-orange-100 text-orange-800">Medium</span><span v-else :title="item.score" class="rounded px-1 bg-red-100 text-red-800">Low</span>
+							Similarity:
+							<span
+								v-if="item.score >= 0.7"
+								class="rounded px-1 bg-green-100 text-green-800"
+								:title="item.score"
+								>High</span
+							><span
+								v-else-if="item.score >= 0.4"
+								:title="item.score"
+								class="rounded px-1 bg-orange-100 text-orange-800"
+								>Medium</span
+							><span v-else :title="item.score" class="rounded px-1 bg-red-100 text-red-800">Low</span>
 							<!-- &middot;
 							<small>{{ new Date(item.updated_at).toLocaleString('default', { dateStyle: 'medium', timeStyle: 'short' }) }}</small> -->
 							&middot;
@@ -562,7 +675,6 @@ export default {
 .chat-response > h5,
 .chat-response > h6 {
 	font-weight: 600;
-
 }
 
 .chat-response a {
