@@ -1,30 +1,30 @@
 {
-  "name": "site-summary-extension",
-  "private": true,
-  "version": "1.11.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc && vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "@layered/superurl": "^1.1.11",
-    "@mozilla/readability": "^0.5.0",
-    "lodash-es": "^4.17.21",
-    "showdown": "^2.1.0",
-    "vue": "^3.3.4"
-  },
-  "devDependencies": {
-    "@crxjs/vite-plugin": "^2.0.0-beta.18",
-    "@tailwindcss/forms": "^0.5.7",
-    "@types/chrome": "^0.0.270",
-    "@vitejs/plugin-vue": "^4.2.3",
-    "autoprefixer": "^10.4.16",
-    "postcss": "^8.4.31",
-    "tailwindcss": "^3.3.3",
-    "typescript": "^5.0.2",
-    "vite": "^4.4.5",
-    "vue-tsc": "^2.0.26"
-  }
+	"name": "site-summary-extension",
+	"private": true,
+	"version": "1.12.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vue-tsc && vite build",
+		"preview": "vite preview"
+	},
+	"dependencies": {
+		"@layered/superurl": "^1.1.11",
+		"@mozilla/readability": "^0.5.0",
+		"lodash-es": "^4.17.21",
+		"showdown": "^2.1.0",
+		"vue": "^3.3.4"
+	},
+	"devDependencies": {
+		"@crxjs/vite-plugin": "^2.0.0-beta.18",
+		"@tailwindcss/forms": "^0.5.7",
+		"@types/chrome": "^0.0.270",
+		"@vitejs/plugin-vue": "^4.2.3",
+		"autoprefixer": "^10.4.16",
+		"postcss": "^8.4.31",
+		"tailwindcss": "^3.3.3",
+		"typescript": "^5.0.2",
+		"vite": "^4.5.5",
+		"vue-tsc": "^2.0.26"
+	}
 }
