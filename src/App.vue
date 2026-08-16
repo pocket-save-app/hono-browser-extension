@@ -27,16 +27,15 @@ interface ResponseWithData extends Response {
 	data?: any
 }
 
-const apiHost = 'https://pocket-api.unallow.com'
+const apiHost = 'https://api.myhono.com'
 //const apiHost = 'http://localhost:8787'
 
 async function apiFetch(path: string, options: RequestInit = {}): Promise<ResponseWithData> {
 	const url = new URL(path, apiHost)
 
 	options.headers = new Headers({
-		authorization: `Bearer ${import.meta.env.VITE_API_TOKEN}`,
 		'x-platform': 'chrome_extension',
-		'x-version': '1.11.0',
+		'x-version': '1.13.0',
 		...(options.headers || {}),
 	})
 
@@ -73,8 +72,10 @@ export default {
 	components: { Loader },
 	data() {
 		return {
+			apiHost,
 			id: chrome.runtime.id,
 			distinct_id: null,
+			pocketWebUrl: 'https://myhono.com',
 			pocket: null,
 			converter: new Converter({
 				openLinksInNewWindow: true,
@@ -129,31 +130,23 @@ export default {
 	},
 	methods: {
 		async checkTab() {
-			const [tabs, id] = await Promise.all([
+			const [tabs, id, pocketWebUrl] = await Promise.all([
 				chrome.tabs.query({ active: true, lastFocusedWindow: true }),
 				chrome.runtime.sendMessage('get-pocket-id'),
+				chrome.runtime.sendMessage('get-pocket-web-url'),
 			])
 
 			const [tab] = tabs
 			this.distinct_id = id
-
-			console.log('[hono]', 'tab', tab)
+			this.pocketWebUrl = pocketWebUrl
 
 			const url = new URL(tab.url)
-
-			console.log('[hono]', url.hostname)
 
 			this.page.url = tab.url
 			this.page.title = tab.title
 			this.page.icon = tab.favIconUrl
 
 			function extractPageContent() {
-				console.log('[hono]', 'took a snapshot of the DOM', {
-					hostname: window.location.hostname,
-					contentType: document.contentType,
-					title: document.title,
-				})
-
 				return {
 					contentType: document.contentType,
 					document: new XMLSerializer().serializeToString(document),
@@ -247,8 +240,8 @@ export default {
 				.then(({ data: pocket }) => {
 					this.pocket = pocket
 				})
-				.catch((error) => {
-					console.warn('load pocket error', error)
+				.catch(() => {
+					console.warn('Unable to load pocket')
 				})
 		},
 
@@ -269,8 +262,6 @@ export default {
 				body: this.page,
 			})
 				.then(({ data: item }) => {
-					console.log('[hono]', '/save-webpage OK', item)
-
 					this.page.id = item.id
 					this.page.content_status = item.content_status
 					this.status = 'saved'
@@ -281,8 +272,6 @@ export default {
 					}
 				})
 				.catch((error) => {
-					console.log('[hono]', '/save-webpage ERROR', error)
-
 					this.status = 'error'
 					this.error = error.message
 				})
@@ -294,8 +283,6 @@ export default {
 				body: this.page,
 			})
 				.then(({ data: item }) => {
-					console.log('[hono]', '/save-url OK', item)
-
 					this.page.id = item.id
 					this.page.type = item.type
 					this.page.content_status = item.content_status
@@ -306,14 +293,11 @@ export default {
 					}
 				})
 				.catch((error) => {
-					console.log('[hono]', '/save-url ERROR', error)
-
 					this.status = 'error'
 					this.error = error.message
 				})
 		},
 		pocketItemSave() {
-			console.log('[hono]', this.page.id, 'save in pocket')
 			this.status = 'saving'
 
 			apiFetch(`pockets/${this.distinct_id}/items/${this.page.id}`, {
@@ -325,10 +309,9 @@ export default {
 				.then(() => {
 					this.status = 'saved'
 				})
-				.catch(console.warn)
+					.catch(() => console.warn('Unable to update pocket item'))
 		},
 		pocketItemRemove() {
-			console.log(this.page.id, 'remove from pocket')
 			this.status = 'deleting'
 
 			apiFetch(`pockets/${this.distinct_id}/items/${this.page.id}`, {
@@ -340,11 +323,10 @@ export default {
 				.then(() => {
 					this.status = 'deleted'
 				})
-				.catch(console.warn)
+					.catch(() => console.warn('Unable to update pocket item'))
 		},
 
 		loadSimilar() {
-			console.log(this.page.id, 'Load similar')
 			this.similar_status = 'loading'
 
 			apiFetch(`pockets/${this.distinct_id}/items/${this.page.id}/similar?expand=item`)
@@ -352,26 +334,22 @@ export default {
 					this.similar = similar
 					this.similar_status = 'loaded'
 				})
-				.catch((error) => {
-					console.warn('similar error', error)
+				.catch(() => {
+					console.warn('Unable to load similar items')
 					this.similar_status = 'error'
 				})
 		},
 
 		loadMessagesPrompts() {
-			console.log(this.distinct_id, 'Load prompts')
-
 			apiFetch(`pockets/${this.distinct_id}/prompts`)
 				.then(({ data: prompts }) => {
 					prompts.forEach((prompt) => this.prompts.add(prompt))
 				})
-				.catch((error) => {
-					console.warn(this.distinct_id, 'load prompts ERROR', error)
+				.catch(() => {
+					console.warn('Unable to load prompts')
 				})
 		},
 		loadMessages() {
-			console.log(this.page.id, 'Load messages')
-
 			apiFetch(`pockets/${this.distinct_id}/items/${this.page.id}/messages`)
 				.then(({ data: messages }) => {
 					this.messages.push(...messages)
@@ -379,8 +357,8 @@ export default {
 						this.$refs.messages.scrollTop = this.$refs.messages.scrollHeight
 					}, 50)
 				})
-				.catch((error) => {
-					console.warn(this.page.id, 'load messages ERROR', error)
+				.catch(() => {
+					console.warn('Unable to load messages')
 				})
 		},
 
@@ -432,8 +410,7 @@ export default {
 			}
 
 			// close connection after meta message
-			evtSource.addEventListener('meta', (event) => {
-				console.log('[hono]', 'msg meta', event.data)
+			evtSource.addEventListener('meta', () => {
 				evtSource.close()
 
 				this.messages.at(-1).streaming = false
@@ -474,7 +451,7 @@ export default {
 			</div>
 
 			<a
-				:href="`https://myhono.com/set-pocket/${distinct_id}`"
+				:href="pocketWebUrl"
 				target="_blank"
 				class="flex-none py-1 px-3 inline-block rounded-md bg-amber-600 hover:bg-amber-500 text-white transition-all"
 			>
@@ -577,7 +554,7 @@ export default {
 						required
 						minlength="2"
 						:placeholder="
-							messages.length ? 'Ask follow-up' : `Ask anything about this ${this.page.type || 'website'}`
+							messages.length ? 'Ask follow-up' : `Ask anything about this ${page?.type || 'website'}`
 						"
 					/>
 
@@ -626,7 +603,7 @@ export default {
 						/>
 						<img
 							v-else-if="item.source === 'url-file' && item.type.startsWith('image/')"
-							:src="`https://pocket-api.unallow.com/items/${item.id}/file`"
+						:src="`${apiHost}/pockets/${distinct_id}/items/${item.id}/file`"
 							:alt="item.title"
 							class="w-24 h-24 rounded-lg object-cover"
 						/>
